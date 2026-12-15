@@ -210,8 +210,8 @@
         width: 100%;
         height: 100%;
         background-color: currentColor;
-        -webkit-mask-image: url("/assets/right-arrow.png");
-        mask-image: url("/assets/right-arrow.png");
+        -webkit-mask-image: url("../assets/right-arrow.png");
+        mask-image: url("../assets/right-arrow.png");
         -webkit-mask-size: contain;
         mask-size: contain;
         -webkit-mask-repeat: no-repeat;
@@ -263,8 +263,8 @@
         height: 36px;
         width: calc(36px * 300 / 57);
         background: var(--color-ink);
-        -webkit-mask-image: url("/assets/logo-spacers.png");
-        mask-image: url("/assets/logo-spacers.png");
+        -webkit-mask-image: url("../assets/logo-spacers.png");
+        mask-image: url("../assets/logo-spacers.png");
         -webkit-mask-size: contain;
         mask-size: contain;
         -webkit-mask-repeat: no-repeat;

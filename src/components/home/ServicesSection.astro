@@ -1,4 +1,5 @@
 ---
+import { publicAsset } from "../../utils/public-asset";
 ---
 
 <section
@@ -12,7 +13,7 @@
               <div class="service-visual">
                 <span class="service-caption">Shaped in Figma, ready<br>for real products.</span>
                 <img
-                  src="/assets/service-screen.jpg"
+                  src={publicAsset("assets/service-screen.jpg")}
                   alt=""
                   width="2048"
                   height="1366"
@@ -50,7 +51,7 @@
               <div class="service-visual service-visual--navy">
                 <span class="service-caption">Built with Astro for speed,<br>clarity and scale.</span>
                 <img
-                  src="/assets/service-screen.jpg"
+                  src={publicAsset("assets/service-screen.jpg")}
                   alt=""
                   width="2048"
                   height="1366"
@@ -88,7 +89,7 @@
               <div class="service-visual service-visual--sand">
                 <span class="service-caption">Faster pages, lighter assets,<br>smoother experiences.</span>
                 <img
-                  src="/assets/service-screen.jpg"
+                  src={publicAsset("assets/service-screen.jpg")}
                   alt=""
                   width="2048"
                   height="1366"

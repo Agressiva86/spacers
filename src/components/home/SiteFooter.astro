@@ -1,4 +1,5 @@
 ---
+import { withBase } from "../../utils/public-asset";
 ---
 
 <footer id="contact" data-header-theme="dark" class="site-footer" data-site-footer>
@@ -19,7 +20,7 @@
 
           <div class="footer-aside" data-footer-aside>
             <div class="footer-ctas" data-footer-cta>
-              <a href="/brief" class="btn font-display">
+              <a href={withBase("brief")} class="btn font-display">
                 <span class="btn-underline" aria-hidden="true">
                   <span class="btn-ul btn-ul--out"></span>
                   <span class="btn-ul btn-ul--in"></span>
