@@ -239,36 +239,40 @@
         }
       }
 
-      .hero-visual img,
-      .hero-video {
+      .hero-warp {
         position: absolute;
         inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+        background: var(--color-navy);
+        --warp-ground: #060e1b;
+        --warp-streak: #f3efe6;
+        --warp-accent: #ffb23f;
+      }
+
+      .hero-warp-canvas {
+        display: block;
         width: 100%;
         height: 100%;
-        object-fit: cover;
       }
 
-      .hero-parallax {
+      .hero-warp-shade {
         position: absolute;
-        left: 0;
-        right: 0;
-        top: 0;
-        height: 128%;
-        will-change: transform;
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .hero-parallax {
-          top: 0;
-          height: 100%;
-          will-change: auto;
-        }
+        inset: 0;
+        z-index: 1;
+        pointer-events: none;
+        background: radial-gradient(
+          ellipse 80% 72% at 50% 40%,
+          rgba(6, 14, 27, 0) 0%,
+          rgba(6, 14, 27, 0.08) 55%,
+          rgba(6, 14, 27, 0.22) 100%
+        );
       }
 
       .hero-overlay {
         position: absolute;
         inset: 0;
-        z-index: 1;
+        z-index: 2;
         opacity: 0;
         pointer-events: none;
         background: linear-gradient(
@@ -1372,7 +1376,7 @@
         position: fixed;
         top: 0;
         left: 0;
-        z-index: 40;
+        z-index: 55;
         width: min(34vw, 500px);
         min-width: 500px;
         aspect-ratio: 4 / 5;
@@ -1411,7 +1415,7 @@
         position: fixed;
         top: 0;
         left: 0;
-        z-index: 41;
+        z-index: 56;
         display: grid;
         place-items: center;
         width: 5.75rem;
