@@ -1,5 +1,27 @@
 ---
-import { publicAsset } from "../../utils/public-asset";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const processAssetsDir = path.join(
+  fileURLToPath(new URL(".", import.meta.url)),
+  "../../../public/assets"
+);
+
+function inlineProcessIcon(filename: string) {
+  return readFileSync(path.join(processAssetsDir, filename), "utf8")
+    .replace(/<\?xml[^>]*\?>\s*/i, "")
+    .replace(
+      /<svg\b/,
+      '<svg class="process-icon-svg process-visual-inner"'
+    )
+    .replace(/\.cls-1/g, ".process-icon-fill")
+    .replace(/class="cls-1"/g, 'class="process-icon-fill"');
+}
+
+const processBriefIcon = inlineProcessIcon("process-brief.svg");
+const processSystemIcon = inlineProcessIcon("process-system.svg");
+const processLaunchIcon = inlineProcessIcon("process-launch.svg");
 ---
 
 <section
@@ -12,7 +34,7 @@ import { publicAsset } from "../../utils/public-asset";
         <div class="process-pin" data-process-pin>
           <div class="process-stage">
             <header class="process-head">
-              <h2 class="what-badge font-display" id="process-heading">
+              <h2 class="what-badge font-mono" id="process-heading">
                 How do we work?
               </h2>
               <p class="process-lead font-display word-reveal" data-process-lead>
@@ -22,15 +44,12 @@ import { publicAsset } from "../../utils/public-asset";
 
             <div class="process-grid" data-process-grid>
               <article class="process-card" data-process-card>
-                <div class="process-visual" data-process-visual>
-                  <img
-                    class="process-visual-inner process-icon-svg"
-                    src={publicAsset("assets/process-brief.svg")}
-                    alt=""
-                    width="284"
-                    height="295"
-                  />
-                </div>
+                <div
+                  class="process-visual"
+                  data-process-visual
+                  aria-hidden="true"
+                  set:html={processBriefIcon}
+                />
                 <span class="process-badge font-display" data-process-badge>01</span>
                 <div data-process-copy>
                   <h3 class="process-title font-display">Brief</h3>
@@ -41,15 +60,12 @@ import { publicAsset } from "../../utils/public-asset";
               </article>
 
               <article class="process-card" data-process-card>
-                <div class="process-visual" data-process-visual>
-                  <img
-                    class="process-visual-inner process-icon-svg"
-                    src={publicAsset("assets/process-system.svg")}
-                    alt=""
-                    width="284"
-                    height="284"
-                  />
-                </div>
+                <div
+                  class="process-visual"
+                  data-process-visual
+                  aria-hidden="true"
+                  set:html={processSystemIcon}
+                />
                 <span class="process-badge font-display" data-process-badge>02</span>
                 <div data-process-copy>
                   <h3 class="process-title font-display">System</h3>
@@ -60,15 +76,12 @@ import { publicAsset } from "../../utils/public-asset";
               </article>
 
               <article class="process-card" data-process-card>
-                <div class="process-visual" data-process-visual>
-                  <img
-                    class="process-visual-inner process-icon-svg"
-                    src={publicAsset("assets/process-launch.svg")}
-                    alt=""
-                    width="284"
-                    height="293"
-                  />
-                </div>
+                <div
+                  class="process-visual"
+                  data-process-visual
+                  aria-hidden="true"
+                  set:html={processLaunchIcon}
+                />
                 <span class="process-badge font-display" data-process-badge>03</span>
                 <div data-process-copy>
                   <h3 class="process-title font-display">Launch</h3>

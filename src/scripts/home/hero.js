@@ -1,6 +1,6 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { initHeroWarp } from "../hero-warp.js";
+import { initHeroOrbit } from "./hero-orbit.js";
 import {
   blurRevealTimeline,
   setBlurHidden,
@@ -17,8 +17,9 @@ export function initHero() {
 
   if (heroTitle) {
     heroTitleChars = splitLinesToChars(heroTitle, [
-      "Make space for better",
-      "digital experiences.",
+      "Make space for",
+      "better digital",
+      "experiences.",
     ]);
     if (heroTitleChars.length) {
       heroTitleTl = blurRevealTimeline(heroTitleChars);
@@ -57,11 +58,17 @@ export function initHero() {
     const preloading = document.documentElement.classList.contains("is-preloading");
     const exiting = document.documentElement.classList.contains("is-preload-exit");
     if (preloading && !exiting && !options.force) return;
-    if (!heroScaleTargets.length) return;
-    if (heroScaleState === "in") return;
+    if (heroScaleState === "in") {
+      playHeroTitleRevealIfVisible();
+      return;
+    }
     heroScaleState = "in";
     const delay = options.overlap ? 0 : heroScaleFirst ? 0.28 : 0;
     heroScaleFirst = false;
+    if (!heroScaleTargets.length) {
+      gsap.delayedCall(delay, playHeroTitleRevealIfVisible);
+      return;
+    }
     gsap.to(heroScaleTargets, {
       scale: 1,
       duration: options.overlap ? 1.15 : 1.25,
@@ -87,12 +94,14 @@ export function initHero() {
     });
   }
 
-  if (heroShell && heroScaleTargets.length) {
+  if (heroScaleTargets.length) {
     gsap.set(heroScaleTargets, {
       scale: 0.86,
       transformOrigin: "50% 0%",
     });
+  }
 
+  if (heroShell) {
     ScrollTrigger.create({
       trigger: heroShell,
       start: "top bottom",
@@ -101,11 +110,11 @@ export function initHero() {
     });
   }
 
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let orbit = { connectSlider() {} };
   try {
-    initHeroWarp({ reduceMotion });
+    orbit = initHeroOrbit() || orbit;
   } catch (err) {
-    console.error("Hero warp failed", err);
+    console.error("Hero orbit failed", err);
   }
 
   if (heroIntro && heroTitleTl) {
@@ -121,5 +130,9 @@ export function initHero() {
     });
   }
 
-  return { playHeroScaleIn, playHeroScaleOut };
+  return {
+    playHeroScaleIn,
+    playHeroScaleOut,
+    connectSlider: orbit.connectSlider,
+  };
 }

@@ -1,6 +1,7 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { TEXT_REVEAL, splitWrapToChars } from "./text-reveal.js";
+import { prepareWhatSlideDraw } from "./what-slide-draw.js";
 
 export function initWhatSlider({ playHeroScaleIn, playHeroScaleOut }) {
   const slides = gsap.utils.toArray(".what-slide");
@@ -13,11 +14,66 @@ export function initWhatSlider({ playHeroScaleIn, playHeroScaleOut }) {
   }
 
   const slideCharSets = slides.map((slide) =>
-    splitWrapToChars(slide, "char slide-char blur-text-unit")
+    splitWrapToChars(
+      slide.querySelector(".what-slide-heading"),
+      "char slide-char blur-text-unit"
+    )
   );
+  const slideDraws = prepareWhatSlideDraw(slides);
+  const slideEnterEase = gsap.parseEase("power3.out");
+  const slideParts = slides.map((slide) => ({
+    icon: slide.querySelector(".what-slide-visual"),
+    copy: slide.querySelector(".what-slide-text-block"),
+  }));
+  const motionReduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const SLIDE_ICON_X = 56;
+  const SLIDE_COPY_X = 48;
+
+  slideParts.forEach(({ icon, copy }) => {
+    if (motionReduce) {
+      gsap.set([icon, copy], { x: 0, autoAlpha: 1, force3D: true });
+      return;
+    }
+    gsap.set(icon, { x: -SLIDE_ICON_X, autoAlpha: 0, force3D: true });
+    gsap.set(copy, { x: -SLIDE_COPY_X, autoAlpha: 0, force3D: true });
+  });
+
   let lastSliderActive = -1;
   const sliderLetterEase = gsap.parseEase(TEXT_REVEAL.ease);
   const sliderLetterSpread = Math.max(8, TEXT_REVEAL.duration / TEXT_REVEAL.stagger);
+
+  function paintSlideEnter(parts, local, drawCtl) {
+    if (motionReduce) {
+      gsap.set([parts.icon, parts.copy], { x: 0, autoAlpha: 1 });
+      drawCtl?.applyProgress?.(1);
+      return 1;
+    }
+
+    const iconPhase = gsap.utils.clamp(0, 1, local / 0.42);
+    const copyPhase = gsap.utils.clamp(0, 1, (local - 0.2) / 0.42);
+    const iconT = slideEnterEase(iconPhase);
+    const copyT = slideEnterEase(copyPhase);
+
+    gsap.set(parts.icon, {
+      x: -SLIDE_ICON_X * (1 - iconT),
+      autoAlpha: iconT,
+      force3D: true,
+    });
+    gsap.set(parts.copy, {
+      x: -SLIDE_COPY_X * (1 - copyT),
+      autoAlpha: copyT,
+      force3D: true,
+    });
+    drawCtl?.applyProgress?.(iconPhase);
+
+    return gsap.utils.clamp(0, 1, (local - 0.34) / 0.66);
+  }
+
+  function resetSlideEnter(parts) {
+    if (motionReduce) return;
+    gsap.set(parts.icon, { x: -SLIDE_ICON_X, autoAlpha: 0, force3D: true });
+    gsap.set(parts.copy, { x: -SLIDE_COPY_X, autoAlpha: 0, force3D: true });
+  }
 
   function paintLetters(chars, reveal) {
     const n = chars.length;
@@ -60,6 +116,8 @@ export function initWhatSlider({ playHeroScaleIn, playHeroScaleOut }) {
     slides.forEach((slide, i) => {
       slide.classList.remove("is-visible");
       paintLetters(slideCharSets[i], 0);
+      resetSlideEnter(slideParts[i]);
+      slideDraws[i]?.showStatic();
     });
     lastSliderActive = -1;
     setActive(0);
@@ -69,7 +127,11 @@ export function initWhatSlider({ playHeroScaleIn, playHeroScaleOut }) {
   }
 
   function setActive(activeIndex) {
-    if (counter) counter.textContent = `${pad(activeIndex + 1)} / ${pad(total)}`;
+    if (!counter) return;
+    const slide = slides[activeIndex];
+    const label = slide?.dataset.slideLabel;
+    counter.textContent =
+      label || `${pad(activeIndex + 1)} / ${pad(total)}`;
   }
 
   slideCharSets.forEach((chars) => paintLetters(chars, 0));
@@ -78,8 +140,55 @@ export function initWhatSlider({ playHeroScaleIn, playHeroScaleOut }) {
 
   const whatTrack = document.querySelector(".what-track");
   const whatSticky = document.querySelector(".what-sticky");
+  const whatSlidesEl = document.querySelector(".hero-reveal .what-slides");
+  const DESKTOP_SLIDER_MQ = "(min-width: 1024px)";
   const SLIDER_PIN_VH = 2.6;
   const SLIDER_APPROACH_VH = 1;
+
+  function syncWhatSlidesHeight() {
+    if (!whatSlidesEl) return;
+    if (!window.matchMedia(DESKTOP_SLIDER_MQ).matches) {
+      whatSlidesEl.style.removeProperty("min-height");
+      document.documentElement.style.removeProperty("--what-slides-h");
+      return;
+    }
+
+    const width = whatSlidesEl.getBoundingClientRect().width;
+    if (width < 1) return;
+
+    const sandbox = document.createElement("div");
+    sandbox.className = "what-slides-measure";
+    sandbox.setAttribute("aria-hidden", "true");
+    sandbox.style.cssText = `position:absolute;width:${width}px;left:0;top:0;visibility:hidden;pointer-events:none;z-index:-1;`;
+
+    whatSlidesEl.appendChild(sandbox);
+
+    let maxH = 0;
+    slides.forEach((slide) => {
+      const probe = slide.cloneNode(true);
+      probe.classList.add("is-visible", "what-slide--measure");
+      probe.style.position = "relative";
+      probe.style.opacity = "1";
+      probe.style.visibility = "visible";
+      sandbox.appendChild(probe);
+      maxH = Math.max(maxH, probe.getBoundingClientRect().height);
+    });
+
+    sandbox.remove();
+
+    const height = Math.ceil(maxH);
+    document.documentElement.style.setProperty("--what-slides-h", `${height}px`);
+    whatSlidesEl.style.minHeight = `${height}px`;
+  }
+
+  function scheduleSlidesHeightSync() {
+    requestAnimationFrame(syncWhatSlidesHeight);
+  }
+
+  scheduleSlidesHeightSync();
+  window.addEventListener("resize", scheduleSlidesHeightSync);
+  document.fonts?.ready?.then(scheduleSlidesHeightSync);
+  ScrollTrigger.addEventListener("refresh", scheduleSlidesHeightSync);
 
   let sliderLetterST = null;
 
@@ -100,8 +209,7 @@ export function initWhatSlider({ playHeroScaleIn, playHeroScaleOut }) {
     return lead + pinP * (1 - lead);
   }
 
-  function updateSlider() {
-    const overall = sliderOverallProgress();
+  function applySliderProgress(overall) {
 
     if (progressFill) {
       gsap.set(progressFill, {
@@ -132,14 +240,42 @@ export function initWhatSlider({ playHeroScaleIn, playHeroScaleOut }) {
     }
 
     slides.forEach((slide, i) => {
-      slide.classList.toggle("is-visible", i === active);
-      paintLetters(slideCharSets[i], i === active ? local : 0);
+      const isActive = i === active;
+      slide.classList.toggle("is-visible", isActive);
+      if (!isActive) {
+        paintLetters(slideCharSets[i], 0);
+        resetSlideEnter(slideParts[i]);
+        slideDraws[i]?.showStatic();
+        return;
+      }
+      const letterLocal = paintSlideEnter(
+        slideParts[i],
+        local,
+        slideDraws[i]
+      );
+      paintLetters(slideCharSets[i], letterLocal);
     });
 
     if (active !== lastSliderActive) {
       lastSliderActive = active;
       setActive(active);
     }
+  }
+
+  function updateSlider() {
+    applySliderProgress(sliderOverallProgress());
+  }
+
+  const heroScene = document.querySelector("[data-hero-scene]");
+
+  if (heroScene) {
+    return {
+      updateSlider,
+      applySliderProgress,
+      syncSlidesHeight: syncWhatSlidesHeight,
+      onLeave: () => playHeroScaleOut(),
+      onEnterBack: () => playHeroScaleIn(),
+    };
   }
 
   if (whatTrack) {
@@ -184,5 +320,5 @@ export function initWhatSlider({ playHeroScaleIn, playHeroScaleOut }) {
     }
   }
 
-  return { updateSlider };
+  return { updateSlider, applySliderProgress, syncSlidesHeight: syncWhatSlidesHeight };
 }

@@ -26,14 +26,24 @@ export function initSiteChrome() {
   const cookieBanner = document.querySelector("[data-cookie-banner]");
   const COOKIE_KEY = "spacers-cookie-consent";
 
+  const root = document.documentElement;
+
+  function setCookieBannerVisible(visible) {
+    root.classList.toggle("is-cookie-banner-visible", visible);
+  }
+
   if (cookieBanner && !localStorage.getItem(COOKIE_KEY)) {
     cookieBanner.hidden = false;
+    setCookieBannerVisible(true);
     cookieBanner.querySelectorAll("[data-cookie-choice]").forEach((btn) => {
       btn.addEventListener("click", () => {
         localStorage.setItem(COOKIE_KEY, btn.getAttribute("data-cookie-choice"));
         cookieBanner.hidden = true;
+        setCookieBannerVisible(false);
       });
     });
+  } else {
+    setCookieBannerVisible(false);
   }
 
   const observer = new IntersectionObserver(

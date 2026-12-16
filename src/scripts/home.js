@@ -19,6 +19,7 @@ initScrollTriggerRefresh();
 
 const hero = initHero();
 const whatSlider = initWhatSlider(hero);
+hero.connectSlider?.(whatSlider);
 
 initPortfolio();
 initServices();

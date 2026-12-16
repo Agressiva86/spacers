@@ -1,72 +1,150 @@
 ---
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const slideAssetsDir = path.join(
+  fileURLToPath(new URL(".", import.meta.url)),
+  "../../../public/assets"
+);
+
+function inlineSlideIcon(filename: string) {
+  return readFileSync(path.join(slideAssetsDir, filename), "utf8")
+    .replace(/<\?xml[^>]*\?>\s*/i, "")
+    .replace(/<svg\b/, '<svg class="what-slide-svg"')
+    .replace(/\.cls-1/g, ".slide-icon-fill")
+    .replace(/class="cls-1"/g, 'class="slide-icon-fill"');
+}
+
+const slide1Icon = inlineSlideIcon("slide1.svg");
+const slide2Icon = inlineSlideIcon("slide2.svg");
+const slide3Icon = inlineSlideIcon("slide3.svg");
 ---
 
-<section class="hero-shell" data-header-theme="dark">
-        <div class="hero-sticky" aria-hidden="true">
-          <div class="hero-visual" data-hero-visual data-hero-scale>
-            <div class="hero-warp" data-hero-warp>
-              <canvas class="hero-warp-canvas" data-hero-warp-canvas></canvas>
-            </div>
-            <div class="hero-warp-shade"></div>
-            <div class="hero-overlay"></div>
-          </div>
+<section class="hero-shell" data-header-theme="light">
+  <div class="hero-scene" data-hero-scene>
+    <div class="hero-sticky" data-hero-sticky>
+      <div class="hero-stage" data-hero-stage>
+        <div class="hero-copy" data-hero-copy data-hero-intro>
+          <p class="hero-eyebrow font-mono">UI/UX design and Astro websites.</p>
+          <h1
+            class="hero-title font-display font-medium word-reveal"
+            data-hero-title
+          >
+            Make space for better digital experiences.
+          </h1>
+          <p class="hero-sub font-sans font-normal leading-snug">
+            Where thoughtful UI/UX, modern technology and performance come
+            together to create digital products with clarity, purpose and room
+            to grow.
+          </p>
         </div>
 
-        <div class="hero-flow" data-hero-flow>
-          <!-- Hero title — scrolls away normally -->
-          <div class="hero-intro" data-hero-intro data-hero-scale>
-            <div class="content-max">
-              <h1
-                class="hero-title font-display font-medium text-paper word-reveal"
-                data-hero-title
-              >
-                Make space for better digital experiences.
-              </h1>
-              <p
-                class="hero-sub max-w-2xl font-sans font-normal leading-snug"
-              >
-                Where thoughtful UI/UX, modern technology and performance come together to create digital products with clarity, purpose and room to grow.
-              </p>
-            </div>
+        <figure class="hero-art" data-hero-art aria-hidden="true">
+          <div class="hero-art-inner" data-hero-art-inner>
+            <canvas class="hero-spiral" data-hero-spiral></canvas>
           </div>
+        </figure>
+      </div>
 
-          <!-- What we do — next section, same backdrop behind -->
-          <div id="designs" class="what-track">
-            <div class="what-sticky">
-              <!-- Scale lives here (not on shell) so pin/sticky stay stable -->
-              <div class="what-scale" data-hero-scale>
-                <div class="content-max w-full">
-                  <div class="what-badge font-display w-fit">
-                    Where precision leads
+      <div class="hero-reveal" data-hero-reveal>
+        <div id="designs" class="what-track what-track--surface">
+          <div class="what-sticky">
+            <div class="what-scale">
+              <div class="content-max w-full">
+                <div class="what-badge font-mono w-fit">
+                  Where precision leads
+                </div>
+              </div>
+
+              <div class="what-progress" aria-hidden="true">
+                <div class="what-progress-fill" id="what-progress-fill"></div>
+              </div>
+
+              <div class="content-max w-full">
+                <div class="grid w-full gap-10 lg:grid-cols-12 lg:gap-16">
+                  <div class="flex min-w-0 flex-col lg:col-span-4">
+                    <span class="what-counter font-mono" id="what-counter"
+                      >01 / DESIGN</span
+                    >
                   </div>
-                </div>
 
-                <div class="what-progress" aria-hidden="true">
-                  <div
-                    class="what-progress-fill"
-                    id="what-progress-fill"
-                  ></div>
-                </div>
-
-                <div class="content-max w-full">
-                  <div class="grid w-full gap-10 lg:grid-cols-12 lg:gap-16">
-                    <div class="flex min-w-0 flex-col lg:col-span-4">
-                      <span class="what-counter font-display" id="what-counter"
-                        >01 / 03</span
+                  <div class="what-copy min-w-0 lg:col-span-8">
+                    <div class="what-slides">
+                      <div
+                        class="what-slide"
+                        data-slide="0"
+                        data-slide-label="01 / DESIGN"
                       >
-                    </div>
-
-                    <div class="what-copy min-w-0 lg:col-span-8">
-                      <div class="what-slides font-display font-medium">
-                        <p class="what-slide what-slide-text" data-slide="0">
-                          Thoughtful interfaces give content room to breathe, interactions room to flow and people a clearer way to navigate digital experiences.
-                        </p>
-                        <p class="what-slide what-slide-text" data-slide="1">
-                          Where design meets technology, ideas become useful experiences — shaped around real content, flexible CMS platforms and the way people actually use them.
-                        </p>
-                        <p class="what-slide what-slide-text" data-slide="2">
-                          Speed should feel effortless. Every detail matters, from responsive layouts and Core Web Vitals to the invisible work behind a smoother experience.
-                        </p>
+                        <div
+                          class="what-slide-visual"
+                          aria-hidden="true"
+                          set:html={slide1Icon}
+                        />
+                        <div class="what-slide-text-block">
+                          <p
+                            class="what-slide-heading what-slide-text font-display font-medium"
+                          >
+                            Thoughtful by design.
+                          </p>
+                          <p
+                            class="what-slide-desc font-sans font-normal leading-snug"
+                          >
+                            Thoughtful interfaces give content room to breathe,
+                            interactions room to flow and every user a clearer path
+                            forward.
+                          </p>
+                        </div>
+                      </div>
+                      <div
+                        class="what-slide"
+                        data-slide="1"
+                        data-slide-label="02 / TECHNOLOGY + AI"
+                      >
+                        <div
+                          class="what-slide-visual"
+                          aria-hidden="true"
+                          set:html={slide2Icon}
+                        />
+                        <div class="what-slide-text-block">
+                          <p
+                            class="what-slide-heading what-slide-text font-display font-medium"
+                          >
+                            Human-led. AI-powered.
+                          </p>
+                          <p
+                            class="what-slide-desc font-sans font-normal leading-snug"
+                          >
+                            Where design meets technology, AI accelerates execution
+                            while human creativity, judgment and experience guide
+                            every decision.
+                          </p>
+                        </div>
+                      </div>
+                      <div
+                        class="what-slide"
+                        data-slide="2"
+                        data-slide-label="03 / PERFORMANCE"
+                      >
+                        <div
+                          class="what-slide-visual"
+                          aria-hidden="true"
+                          set:html={slide3Icon}
+                        />
+                        <div class="what-slide-text-block">
+                          <p
+                            class="what-slide-heading what-slide-text font-display font-medium"
+                          >
+                            Built for speed.
+                          </p>
+                          <p
+                            class="what-slide-desc font-sans font-normal leading-snug"
+                          >
+                            Speed should feel effortless. Every detail matters in
+                            creating faster, smoother and more responsive digital
+                            experiences.
+                          </p>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -75,4 +153,7 @@
             </div>
           </div>
         </div>
-      </section>
+      </div>
+    </div>
+  </div>
+</section>
