@@ -63,7 +63,7 @@ export function initProcess() {
       scrollTrigger: {
         trigger: pin,
         start: "top top",
-        end: "+=240%",
+        end: "+=300%",
         pin: true,
         scrub: 0.45,
         anticipatePin: 1,

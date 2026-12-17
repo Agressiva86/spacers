@@ -209,6 +209,11 @@
         max-width: 36rem;
       }
 
+      .hero-cta {
+        margin-top: 1.75rem;
+        align-self: flex-start;
+      }
+
       .hero-eyebrow {
         margin: 0 0 1.15rem;
         font-family: "Geist Mono", ui-monospace, monospace;
@@ -1258,7 +1263,7 @@
         width: 100%;
         max-width: min(1600px, 100%);
         margin: 0 auto;
-        padding: 5.5rem 1.25rem 2.5rem;
+        padding: var(--section-pad-y) 1.25rem var(--section-pad-y);
         box-sizing: border-box;
       }
 
@@ -1311,7 +1316,7 @@
         position: relative;
         display: grid;
         grid-template-columns: 1fr;
-        gap: clamp(2.75rem, 6vw, 4.5rem);
+        gap: clamp(3.25rem, 7vw, 5.25rem);
       }
 
       .process-card {
@@ -1384,6 +1389,10 @@
         color: rgba(214, 211, 206, 0.76);
       }
 
+      .process-cta {
+        margin-top: 1.75rem;
+      }
+
       .process-line {
         position: absolute;
         z-index: 1;
@@ -1397,16 +1406,21 @@
         }
 
         .process-pin {
-          height: 100svh;
+          align-items: flex-start;
+          min-height: 100svh;
+          height: auto;
         }
 
         .process-stage {
-          padding-top: 11.5rem;
-          padding-bottom: clamp(10rem, 18vh, 13rem);
+          padding-top: max(
+            calc(var(--section-pad-y) + 1.25rem),
+            calc(var(--header-height) + 2rem)
+          );
+          padding-bottom: calc(var(--section-pad-y) + clamp(3.5rem, 8vh, 6rem));
         }
 
         .process-head {
-          margin-bottom: clamp(5rem, 9.6vh, 7rem);
+          margin-bottom: clamp(4.5rem, 8vh, 6.5rem);
         }
 
         .process-grid {
@@ -1451,7 +1465,7 @@
 
       @media (max-width: 899px) {
         .process-section {
-          padding: var(--section-pad-y) 0 calc(var(--section-pad-y) + 2.5rem);
+          padding: var(--section-pad-y) 0 calc(var(--section-pad-y) + 3.5rem);
         }
 
         .process-pin {

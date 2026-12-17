@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { withBase } from "../../utils/public-asset";
 
 const processAssetsDir = path.join(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -54,8 +55,18 @@ const processLaunchIcon = inlineProcessIcon("process-launch.svg");
                 <div data-process-copy>
                   <h3 class="process-title font-display">Brief</h3>
                   <p class="process-copy">
-                    Content, constraints and the parts that should stay quiet. The shape of the work comes before the screens.
+                    Every mission starts with a direction.<br /><br />
+                    We start by understanding your business, goals and audience. Together, we explore your ideas, project requirements and challenges to define a clear creative direction. This foundation helps us plan the right UI/UX design and development approach, ensuring every decision supports your vision.
                   </p>
+                  <a href={withBase("brief")} class="btn btn--sm font-display process-cta">
+                    <span class="btn-underline" aria-hidden="true">
+                      <span class="btn-ul btn-ul--out"></span>
+                      <span class="btn-ul btn-ul--in"></span>
+                    </span>
+                    <span class="btn-arrow btn-arrow--left" aria-hidden="true"><span class="btn-arrow-icon"></span></span>
+                    <span class="btn-word" data-btn-label>Start a project with us</span>
+                    <span class="btn-arrow btn-arrow--right" aria-hidden="true"><span class="btn-arrow-icon"></span></span>
+                  </a>
                 </div>
               </article>
 
@@ -68,9 +79,10 @@ const processLaunchIcon = inlineProcessIcon("process-launch.svg");
                 />
                 <span class="process-badge font-display" data-process-badge>02</span>
                 <div data-process-copy>
-                  <h3 class="process-title font-display">System</h3>
+                  <h3 class="process-title font-display">Design</h3>
                   <p class="process-copy">
-                    Flows, components and a prototype development can actually build. One set of parts, used on purpose.
+                    Giving ideas their shape.<br /><br />
+                    We transform ideas into intuitive, accessible and visually engaging digital experiences. Combining UI/UX design in Figma with AI-assisted creative workflows, we explore concepts, refine user journeys and craft thoughtful interfaces. From responsive layouts to motion and interaction design, we define one set of parts, used on purpose.
                   </p>
                 </div>
               </article>
@@ -84,9 +96,10 @@ const processLaunchIcon = inlineProcessIcon("process-launch.svg");
                 />
                 <span class="process-badge font-display" data-process-badge>03</span>
                 <div data-process-copy>
-                  <h3 class="process-title font-display">Launch</h3>
+                  <h3 class="process-title font-display">Development</h3>
                   <p class="process-copy">
-                    Ship it, then lighten whatever still feels heavy. Speed is part of the finish.
+                    Bringing ideas into orbit.<br /><br />
+                    We bring designs to life with fast, SEO-friendly websites built using Astro and modern web technologies. AI-assisted development helps us streamline workflows, while carefully crafted animations and interactive elements elevate the experience. We focus on clean code, accessibility and performance to deliver websites ready for launch and future growth.
                   </p>
                 </div>
               </article>
