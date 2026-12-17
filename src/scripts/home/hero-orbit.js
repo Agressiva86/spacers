@@ -45,8 +45,8 @@ const PHRASES = [
 ];
 
 const ORBIT_FONT_FAMILY = '"Geist Mono", ui-monospace, monospace';
-const RING_COUNT_DESKTOP = 28;
-const RING_COUNT_MOBILE = 18;
+const RING_COUNT_DESKTOP = 30;
+const RING_COUNT_MOBILE = 20;
 const DESKTOP_MIN_WIDTH = 768;
 const DESKTOP_FONT_SCALE = 0.84;
 const ORBIT_MAX_DPR = 2;
@@ -229,22 +229,29 @@ function createSpiral(canvas, { blinkEnabled, motion }) {
     const span = Math.hypot(width, height) * 0.54;
     const innerR = span * 0.055;
     const outerR = span;
-    const ringGap = (outerR - innerR) / Math.max(ringCount - 1, 1);
+    const gapWeights = [];
+    let gapSum = 0;
+    for (let i = 0; i < ringCount - 1; i++) {
+      const weight = 0.52 + hash01(i, 19, 4) * 0.96;
+      gapWeights.push(weight);
+      gapSum += weight;
+    }
+    const radialSpan = outerR - innerR;
     const fontScale = width >= DESKTOP_MIN_WIDTH ? DESKTOP_FONT_SCALE : 1;
     const quads = [];
     const phrases = [];
+    let radius = innerR;
 
     for (let i = 0; i < ringCount; i++) {
       const t = i / Math.max(ringCount - 1, 1);
-      const radius = innerR + (outerR - innerR) * t;
+      const gapHere = (gapWeights[Math.min(i, gapWeights.length - 1)] / gapSum) * radialSpan;
       const fontSize =
-        Math.round(Math.max(5.5, ringGap * 0.66) * fontScale * (0.8 + 0.4 * t) * 10) / 10;
-      if (radius < fontSize * 3.4) continue;
-
+        Math.round(Math.max(5.5, gapHere * 0.72) * fontScale * (0.82 + 0.28 * t) * 10) / 10;
+      const drawRing = radius >= fontSize * 3.4;
       const speed = (i % 2 === 0 ? 1 : -1) * (0.01 + (1 - t) * 0.028);
       const fade = 0.82 + 0.16 * t;
       const glyphSize = fontSize / ATLAS_FONT_RATIO;
-      const items = layoutRingItems(i, radius, fontSize, measureChar);
+      const items = drawRing ? layoutRingItems(i, radius, fontSize, measureChar) : [];
       const phrasePad = fontSize * 0.35;
       let angle = hash01(i, 8) * Math.PI * 2;
 
@@ -264,7 +271,7 @@ function createSpiral(canvas, { blinkEnabled, motion }) {
             if (ch !== " ") {
               const glyph = atlas.map.get(ch);
               if (glyph != null) {
-                quads.push({ radius, angle, speed, size: glyphSize, glyph, fade });
+                quads.push({ radius, angle, speed, size: glyphSize, glyph, fade, ring: i });
               }
             }
             angle += charArc * 0.5;
@@ -283,23 +290,27 @@ function createSpiral(canvas, { blinkEnabled, motion }) {
             size: glyphSize,
             glyph: atlas.starIndex,
             fade,
+            ring: i,
           });
           angle += arc * 0.5;
         }
       }
+      if (i < ringCount - 1) radius += gapHere;
     }
 
-    const staticData = new Float32Array(quads.length * 6);
+    const staticData = new Float32Array(quads.length * 8);
     const blink = new Float32Array(quads.length);
     for (let i = 0; i < quads.length; i++) {
       const q = quads[i];
-      const o = i * 6;
+      const o = i * 8;
       staticData[o] = q.radius;
       staticData[o + 1] = q.angle;
       staticData[o + 2] = q.speed;
       staticData[o + 3] = q.size;
       staticData[o + 4] = q.glyph;
       staticData[o + 5] = q.fade;
+      staticData[o + 6] = q.ring;
+      staticData[o + 7] = hash01(i, q.angle, q.ring);
       blink[i] = 1;
     }
 
@@ -375,6 +386,18 @@ function createSpiral(canvas, { blinkEnabled, motion }) {
       if (event.data?.type === "failed") console.error("Hero orbit", event.data.message);
     };
     publishGeometry();
+    const art = canvas.closest("[data-hero-art-inner]") || canvas;
+    const sendPointer = (event, inside) => {
+      const rect = canvas.getBoundingClientRect();
+      worker?.postMessage({
+        type: "pointer",
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+        inside,
+      });
+    };
+    art.addEventListener("pointermove", (event) => sendPointer(event, true));
+    art.addEventListener("pointerleave", (event) => sendPointer(event, false));
   }
 
   function resize(cssW, cssH) {

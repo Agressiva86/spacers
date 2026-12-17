@@ -9,7 +9,8 @@ layout(location = 4) in float aSpeed;
 layout(location = 5) in float aSize;
 layout(location = 6) in float aGlyph;
 layout(location = 7) in float aFade;
-layout(location = 8) in float aBlink;
+layout(location = 8) in float aRing;
+layout(location = 9) in float aPhase;
 
 uniform float uTime;
 uniform vec2 uCenter;
@@ -17,6 +18,12 @@ uniform float uZoom;
 uniform float uTwist;
 uniform vec2 uResolution;
 uniform vec2 uAtlasGrid;
+uniform vec2 uMouse;
+uniform float uHover;
+uniform float uHoverRadius;
+uniform float uEntrance;
+uniform float uRingSpan;
+uniform float uTwinkle;
 
 out vec2 vUv;
 out float vAlpha;
@@ -35,6 +42,12 @@ void main() {
   vec2 spun = vec2(ct * world.x - st * world.y, st * world.x + ct * world.y);
   vec2 screen = spun * uZoom + uCenter;
 
+  vec2 fromMouse = screen - uMouse;
+  float md = length(fromMouse);
+  float hover = (1.0 - smoothstep(10.0, uHoverRadius, md)) * uHover;
+  vec2 dir = md > 0.5 ? fromMouse / md : vec2(0.0);
+  screen += dir * hover * 5.5;
+
   vec2 ndc = vec2(
     (screen.x / uResolution.x) * 2.0 - 1.0,
     1.0 - (screen.y / uResolution.y) * 2.0
@@ -44,7 +57,15 @@ void main() {
   float col = mod(aGlyph, uAtlasGrid.x);
   float row = floor(aGlyph / uAtlasGrid.x);
   vUv = vec2((col + aUv.x) / uAtlasGrid.x, (row + (1.0 - aUv.y)) / uAtlasGrid.y);
-  vAlpha = aFade * aBlink;
+
+  float ringT = aRing / max(uRingSpan, 1.0);
+  float arrival = ringT * 1.35;
+  float reveal = clamp((uEntrance - arrival) / 0.45, 0.0, 1.0);
+  reveal = reveal * reveal * (3.0 - 2.0 * reveal);
+  float osc = sin(uTime * 0.85 + aPhase * 6.2831853) * 0.5 + 0.5;
+  float eligible = step(0.86, fract(aPhase * 17.13));
+  float twinkle = step(0.9975, osc) * eligible;
+  vAlpha = aFade * mix(1.0, 0.05, twinkle * uTwinkle) * reveal;
 }
 `;
 
@@ -76,11 +97,9 @@ let gl = null;
 let program = null;
 let vao = null;
 let staticBuf = null;
-let blinkBuf = null;
 let atlasTex = null;
+let ringSpan = 29;
 let instanceCount = 0;
-let blinkData = null;
-let phrases = [];
 let blinkEnabled = true;
 let motion = true;
 let visible = true;
@@ -88,8 +107,10 @@ let running = false;
 let raf = 0;
 let time = 0;
 let lastNow = 0;
-let blinkClock = 0;
 const camera = { cx: 0, cy: 0, zoom: 1, twist: 0 };
+const mouse = { x: 0, y: 0, inside: false };
+let hover = 0;
+let entrance = 0;
 let cssW = 1;
 let cssH = 1;
 let dpr = 1;
@@ -141,6 +162,12 @@ function initGl(canvas) {
     "uResolution",
     "uAtlasGrid",
     "uAtlas",
+    "uMouse",
+    "uHover",
+    "uHoverRadius",
+    "uEntrance",
+    "uRingSpan",
+    "uTwinkle",
   ]) {
     uniforms[name] = gl.getUniformLocation(program, name);
   }
@@ -179,17 +206,15 @@ function uploadAtlas(pixels, width, height, cols, rows) {
   gl.uniform1i(uniforms.uAtlas, 0);
 }
 
-function bindGeometry(staticData, blink, phrasePairs) {
-  instanceCount = blink.length;
-  blinkData = blink;
-  phrases = [];
-  for (let i = 0; i < phrasePairs.length; i += 2) {
-    phrases.push({ start: phrasePairs[i], count: phrasePairs[i + 1] });
+function bindGeometry(staticData) {
+  instanceCount = staticData.length / 8;
+  ringSpan = 1;
+  for (let i = 6; i < staticData.length; i += 8) {
+    if (staticData[i] > ringSpan) ringSpan = staticData[i];
   }
 
   if (vao) gl.deleteVertexArray(vao);
   if (staticBuf) gl.deleteBuffer(staticBuf);
-  if (blinkBuf) gl.deleteBuffer(blinkBuf);
 
   vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
@@ -209,7 +234,7 @@ function bindGeometry(staticData, blink, phrasePairs) {
   staticBuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, staticBuf);
   gl.bufferData(gl.ARRAY_BUFFER, staticData, gl.STATIC_DRAW);
-  const stride = 6 * 4;
+  const stride = 8 * 4;
   const specs = [
     [2, 1, 0],
     [3, 1, 4],
@@ -217,19 +242,14 @@ function bindGeometry(staticData, blink, phrasePairs) {
     [5, 1, 12],
     [6, 1, 16],
     [7, 1, 20],
+    [8, 1, 24],
+    [9, 1, 28],
   ];
   for (const [loc, size, offset] of specs) {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offset);
     gl.vertexAttribDivisor(loc, 1);
   }
-
-  blinkBuf = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, blinkBuf);
-  gl.bufferData(gl.ARRAY_BUFFER, blinkData, gl.DYNAMIC_DRAW);
-  gl.enableVertexAttribArray(8);
-  gl.vertexAttribPointer(8, 1, gl.FLOAT, false, 0, 0);
-  gl.vertexAttribDivisor(8, 1);
 
   gl.bindVertexArray(null);
 }
@@ -247,20 +267,9 @@ function resize(width, height, nextDpr) {
   gl.viewport(0, 0, bufW, bufH);
 }
 
-function tickBlink(nowTime) {
-  if (!blinkEnabled || !phrases.length || !blinkData) return;
-  if (nowTime - blinkClock < 0.4) return;
-  blinkClock = nowTime;
-  blinkData.fill(1);
-  const picks = 1 + (Math.random() < 0.35 ? 1 : 0);
-  for (let n = 0; n < picks; n++) {
-    const phrase = phrases[(Math.random() * phrases.length) | 0];
-    if (!phrase) continue;
-    const alpha = Math.random() < 0.2 ? 0.045 : 0;
-    blinkData.fill(alpha, phrase.start, phrase.start + phrase.count);
-  }
-  gl.bindBuffer(gl.ARRAY_BUFFER, blinkBuf);
-  gl.bufferSubData(gl.ARRAY_BUFFER, 0, blinkData);
+function stepHover(dt) {
+  const targetHover = mouse.inside && motion ? 1 : 0;
+  hover += (targetHover - hover) * (1 - Math.exp(-dt * 14));
 }
 
 function draw() {
@@ -275,6 +284,12 @@ function draw() {
   gl.uniform1f(uniforms.uZoom, camera.zoom);
   gl.uniform1f(uniforms.uTwist, camera.twist);
   gl.uniform2f(uniforms.uResolution, cssW, cssH);
+  gl.uniform2f(uniforms.uMouse, mouse.x, mouse.y);
+  gl.uniform1f(uniforms.uHover, motion ? hover : 0);
+  gl.uniform1f(uniforms.uHoverRadius, 56);
+  gl.uniform1f(uniforms.uEntrance, motion ? entrance : 8);
+  gl.uniform1f(uniforms.uRingSpan, Math.max(ringSpan, 1));
+  gl.uniform1f(uniforms.uTwinkle, blinkEnabled ? 1 : 0);
   gl.bindVertexArray(vao);
   gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, instanceCount);
   gl.bindVertexArray(null);
@@ -285,8 +300,11 @@ function loop(now) {
   if (!lastNow) lastNow = now;
   const dt = Math.min(0.05, (now - lastNow) * 0.001);
   lastNow = now;
-  if (motion) time += dt;
-  tickBlink(time);
+  if (motion) {
+    time += dt;
+    entrance += dt;
+    stepHover(dt);
+  }
   draw();
 }
 
@@ -313,7 +331,7 @@ addEventListener("message", (event) => {
       initGl(msg.canvas);
       resize(msg.width, msg.height, msg.dpr);
       uploadAtlas(msg.pixels, msg.atlasWidth, msg.atlasHeight, msg.cols, msg.rows);
-      bindGeometry(msg.staticData, msg.blink, msg.phrases);
+      bindGeometry(msg.staticData);
       blinkEnabled = msg.blinkEnabled;
       motion = msg.motion;
       visible = msg.visible;
@@ -336,7 +354,7 @@ addEventListener("message", (event) => {
     if (msg.pixels) {
       uploadAtlas(msg.pixels, msg.atlasWidth, msg.atlasHeight, msg.cols, msg.rows);
     }
-    bindGeometry(msg.staticData, msg.blink, msg.phrases);
+    bindGeometry(msg.staticData);
     draw();
     return;
   }
@@ -352,6 +370,18 @@ addEventListener("message", (event) => {
     camera.cy = msg.cy;
     camera.zoom = msg.zoom;
     camera.twist = msg.twist;
+    if (visible && !running) draw();
+    return;
+  }
+
+  if (msg.type === "pointer") {
+    if (msg.inside) {
+      mouse.x = msg.x;
+      mouse.y = msg.y;
+      mouse.inside = true;
+    } else {
+      mouse.inside = false;
+    }
     if (visible && !running) draw();
     return;
   }
