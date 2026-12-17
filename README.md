@@ -41,7 +41,24 @@ Static output is written to `dist/`.
 
 ## Deploy
 
-Deploy the `dist/` folder to any static host (Netlify, Cloudflare Pages, Vercel static, GitHub Pages with an Astro adapter, or a classic web root).
+Deploy the `dist/` folder to any static host (Netlify, Cloudflare Pages, Vercel static, GitHub Pages, or a classic web root).
+
+### Cloudflare Pages
+
+**Option A — standard Pages (recommended)**
+
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Deploy command: *(leave empty)*
+- Production branch: `main`
+- Node: `22.12.0` (see `.node-version`)
+
+**Option B — if the dashboard requires a deploy command**
+
+- Build command: `npm run build`
+- Deploy command: `npm run cf:deploy` (runs `wrangler pages deploy` — **not** `wrangler deploy`)
+
+`CF_PAGES=1` is set automatically on Cloudflare; Astro then uses `base: "/"` for asset paths.
 
 ## License
 
