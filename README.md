@@ -37,7 +37,7 @@ Static output is written to `dist/`.
 | `src/components/shared/` | Shared UI (preloader) |
 | `src/styles/` | Tailwind entry + page CSS |
 | `src/scripts/` | Client JS (GSAP, forms, preloader) |
-| `public/assets/` | Images, video, favicons |
+| `public/assets/` | Static media (`svg/`, `png/`, `jpg/`, `icons/`) |
 
 ## Deploy
 

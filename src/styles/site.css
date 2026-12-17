@@ -752,8 +752,8 @@
 
       .site-logo-mark {
         background-color: #ffffff;
-        -webkit-mask-image: url("../../public/assets/logo-spacers.png");
-        mask-image: url("../../public/assets/logo-spacers.png");
+        -webkit-mask-image: url("../../public/assets/png/logo-spacers.png");
+        mask-image: url("../../public/assets/png/logo-spacers.png");
         -webkit-mask-size: contain;
         mask-size: contain;
         -webkit-mask-repeat: no-repeat;
@@ -914,8 +914,8 @@
         width: 100%;
         height: 100%;
         background-color: currentColor;
-        -webkit-mask-image: url("../../public/assets/right-arrow.png");
-        mask-image: url("../../public/assets/right-arrow.png");
+        -webkit-mask-image: url("../../public/assets/png/right-arrow.png");
+        mask-image: url("../../public/assets/png/right-arrow.png");
         -webkit-mask-size: contain;
         mask-size: contain;
         -webkit-mask-repeat: no-repeat;
@@ -1748,8 +1748,8 @@
         height: clamp(5.5rem, 12vw, 9.5rem);
         margin: 0 0 0.85rem;
         background-color: #ffffff;
-        -webkit-mask-image: url("../../public/assets/logo-sygnet.png");
-        mask-image: url("../../public/assets/logo-sygnet.png");
+        -webkit-mask-image: url("../../public/assets/png/logo-sygnet.png");
+        mask-image: url("../../public/assets/png/logo-sygnet.png");
         -webkit-mask-size: contain;
         mask-size: contain;
         -webkit-mask-repeat: no-repeat;
