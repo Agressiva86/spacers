@@ -1,6 +1,4 @@
-# Cloudflare Workers — static Astro (`dist/`). Use after `npm run build`.
+# Cloudflare Pages — static Astro (https://developers.cloudflare.com/pages/functions/wrangler-configuration/)
 name = "spacers"
+pages_build_output_dir = "./dist"
 compatibility_date = "2024-09-23"
-
-[assets]
-directory = "./dist"

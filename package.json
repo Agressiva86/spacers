@@ -11,7 +11,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "cf:deploy": "wrangler deploy"
+    "cf:deploy": "wrangler pages deploy"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

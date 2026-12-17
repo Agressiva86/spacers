@@ -43,20 +43,25 @@ Static output is written to `dist/`.
 
 Deploy the `dist/` folder to any static host (Netlify, Cloudflare Pages, Vercel static, GitHub Pages, or a classic web root).
 
-### Cloudflare (Workers static assets)
+### Cloudflare Pages
 
-This repo is configured for a **Worker** that serves the `dist/` folder (`wrangler.toml` → `[assets]`).
+Connect this repo in the [Cloudflare dashboard](https://dash.cloudflare.com/) under **Workers & Pages → Create → Pages → Connect to Git** (project name: `spacers`). Preview deployments (PR URLs) are enabled by default for non-production branches.
 
-In the Cloudflare build settings:
+**Build settings**
 
-- **Build command:** `npm run build` (do **not** set `DEPLOY_TARGET=github-pages`)
-- **Deploy command:** `npm run cf:deploy` (runs `wrangler deploy`)
-- **Root directory:** `/`
-- **Node:** `22.12.0` (see `.node-version`)
+| Setting | Value |
+|---------|--------|
+| Production branch | `main` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Deploy command | *(leave empty — Pages publishes `dist` automatically)* |
+| Node | `22.12.0` (`.node-version`) |
 
-Local deploy after build: `npm run build && npm run cf:deploy`
+Do **not** set `DEPLOY_TARGET=github-pages` on Cloudflare (`CF_PAGES=1` is set automatically; Astro uses `base: "/"`).
 
-GitHub Pages still uses `DEPLOY_TARGET=github-pages` in `.github/workflows/deploy-pages.yml` (`base: /spacers/`).
+Manual CLI deploy: `npm run build && npm run cf:deploy` (`wrangler pages deploy`).
+
+GitHub Pages uses `DEPLOY_TARGET=github-pages` in `.github/workflows/deploy-pages.yml` (`base: /spacers/`).
 
 ## License
 
