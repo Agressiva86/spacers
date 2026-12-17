@@ -43,22 +43,20 @@ Static output is written to `dist/`.
 
 Deploy the `dist/` folder to any static host (Netlify, Cloudflare Pages, Vercel static, GitHub Pages, or a classic web root).
 
-### Cloudflare Pages
+### Cloudflare (Workers static assets)
 
-**Option A — standard Pages (recommended)**
+This repo is configured for a **Worker** that serves the `dist/` folder (`wrangler.toml` → `[assets]`).
 
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Deploy command: *(leave empty)*
-- Production branch: `main`
-- Node: `22.12.0` (see `.node-version`)
+In the Cloudflare build settings:
 
-**Option B — if the dashboard requires a deploy command**
+- **Build command:** `npm run build` (do **not** set `DEPLOY_TARGET=github-pages`)
+- **Deploy command:** `npm run cf:deploy` (runs `wrangler deploy`)
+- **Root directory:** `/`
+- **Node:** `22.12.0` (see `.node-version`)
 
-- Build command: `npm run build`
-- Deploy command: `npm run cf:deploy` (runs `wrangler pages deploy` — **not** `wrangler deploy`)
+Local deploy after build: `npm run build && npm run cf:deploy`
 
-`CF_PAGES=1` is set automatically on Cloudflare; Astro then uses `base: "/"` for asset paths.
+GitHub Pages still uses `DEPLOY_TARGET=github-pages` in `.github/workflows/deploy-pages.yml` (`base: /spacers/`).
 
 ## License
 
