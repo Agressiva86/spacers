@@ -30,6 +30,7 @@ const footer = initFooter();
 
 initPreloader({
   playHeroScaleIn: hero.playHeroScaleIn,
+  startHeroOrbit: hero.startOrbit,
   updateSlider: whatSlider.updateSlider,
   syncFooterHeight: footer.syncFooterHeight,
 });

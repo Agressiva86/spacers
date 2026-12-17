@@ -8,6 +8,7 @@ import { animateScrollTo, navScrollTarget } from "./nav-scroll.js";
 
 export function initPreloader({
   playHeroScaleIn,
+  startHeroOrbit,
   updateSlider,
   syncFooterHeight,
 }) {
@@ -16,6 +17,7 @@ export function initPreloader({
     document.documentElement.classList.remove("is-preloading", "is-preload-exit");
     if (window.__spacersScrollLock) window.__spacersScrollLock.unlock();
     if (preload) preload.remove();
+    startHeroOrbit?.();
     playHeroScaleIn();
     requestAnimationFrame(() => {
       updateSlider();

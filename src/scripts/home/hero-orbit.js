@@ -1,6 +1,5 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { publicAsset } from "../../utils/public-asset";
 
 const PHRASES = [
   "UI DESIGN",
@@ -46,9 +45,14 @@ const PHRASES = [
 ];
 
 const ORBIT_FONT_FAMILY = '"Geist Mono", ui-monospace, monospace';
-const RING_COUNT = 28;
+const RING_COUNT_DESKTOP = 28;
+const RING_COUNT_MOBILE = 18;
 const DESKTOP_MIN_WIDTH = 768;
 const DESKTOP_FONT_SCALE = 0.84;
+const ORBIT_MAX_DPR = 2;
+const ATLAS_CELL = 256;
+const ATLAS_COLS = 8;
+const ATLAS_FONT_RATIO = 0.72;
 const EXPAND_VH = 1.65;
 const SLIDER_VH = 2.6;
 const STAR_PATH =
@@ -59,8 +63,6 @@ function remap(value, a, b) {
   return gsap.utils.clamp(0, 1, (value - a) / (b - a));
 }
 
-const ORBIT_BLINK_TICK = 0.12;
-
 function hash01(...parts) {
   let n = 2166136261;
   for (const part of parts) {
@@ -70,36 +72,8 @@ function hash01(...parts) {
   return ((n >>> 0) % 10000) / 10000;
 }
 
-function setPhraseTarget(steps, alpha) {
-  for (const step of steps) step.blinkTarget = alpha;
-}
-
-function tickOrbitBlink(state, time) {
-  const groups = state.blinkGroups;
-  if (!state.blinkEnabled || !groups.length) return;
-  if (time - state.blinkClock < ORBIT_BLINK_TICK) return;
-  state.blinkClock = time;
-
-  const hidden = new Set();
-  const picks = 1 + (Math.random() < 0.4 ? 1 : 0);
-  for (let i = 0; i < picks; i++) {
-    hidden.add((Math.random() * groups.length) | 0);
-  }
-
-  for (let i = 0; i < groups.length; i++) {
-    const steps = groups[i];
-    if (!steps?.length) continue;
-    setPhraseTarget(steps, hidden.has(i) ? (Math.random() < 0.2 ? 0.045 : 0) : 1);
-  }
-}
-
-function lerpBlink(state, dt) {
-  const k = 1 - Math.exp(-dt * 16);
-  const pool = state.blinkPool;
-  for (let i = 0; i < pool.length; i++) {
-    const step = pool[i];
-    step.blinkAlpha += (step.blinkTarget - step.blinkAlpha) * k;
-  }
+function ringCountForWidth(width) {
+  return width >= DESKTOP_MIN_WIDTH ? RING_COUNT_DESKTOP : RING_COUNT_MOBILE;
 }
 
 function starAfterPhrase(ringIndex, phraseIndex) {
@@ -147,39 +121,78 @@ function layoutRingItems(ringIndex, radius, fontSize, measureChar) {
   return items;
 }
 
-function loadStarImage() {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20.16 20.16"><path fill="rgba(214,211,206,0.88)" d="${STAR_PATH}"/></svg>`;
-  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => {
-      fetch(publicAsset("assets/star.svg"))
-        .then((r) => r.text())
-        .then((raw) => {
-          const tinted = raw
-            .replace(/#292960/gi, "rgba(214,211,206,0.88)")
-            .replace(/\.cls-1\s*\{[^}]*\}/, "");
-          const fallback = new Image();
-          fallback.onload = () => resolve(fallback);
-          fallback.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(tinted)}`;
-        })
-        .catch(() => resolve(null));
-    };
-    img.src = url;
-  });
+function buildGlyphAtlas() {
+  const chars = [];
+  const seen = new Set();
+  for (const phrase of PHRASES) {
+    for (const ch of phrase) {
+      if (ch === " " || seen.has(ch)) continue;
+      seen.add(ch);
+      chars.push(ch);
+    }
+  }
+  const starIndex = chars.length;
+  chars.push("★");
+
+  const cols = ATLAS_COLS;
+  const rows = Math.ceil(chars.length / cols);
+  const cell = ATLAS_CELL;
+  const atlas = document.createElement("canvas");
+  atlas.width = cols * cell;
+  atlas.height = rows * cell;
+  const ctx = atlas.getContext("2d", { alpha: true, willReadFrequently: true });
+  if (!ctx) return null;
+
+  ctx.clearRect(0, 0, atlas.width, atlas.height);
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `500 ${Math.round(cell * ATLAS_FONT_RATIO)}px ${ORBIT_FONT_FAMILY}`;
+
+  const map = new Map();
+  for (let i = 0; i < chars.length; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = (col + 0.5) * cell;
+    const y = (row + 0.5) * cell;
+    if (i === starIndex) {
+      ctx.save();
+      ctx.translate(x, y);
+      const scale = (cell * 0.46) / 20.16;
+      ctx.scale(scale, scale);
+      ctx.translate(-10.08, -10.08);
+      ctx.fill(new Path2D(STAR_PATH));
+      ctx.restore();
+    } else {
+      ctx.fillText(chars[i], x, y);
+      map.set(chars[i], i);
+    }
+  }
+
+  const pixels = new Uint8Array(ctx.getImageData(0, 0, atlas.width, atlas.height).data);
+  return {
+    pixels,
+    width: atlas.width,
+    height: atlas.height,
+    cols,
+    rows,
+    starIndex,
+    map,
+  };
 }
 
-function createSpiral(canvas) {
-  const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
-  if (!ctx) return null;
+function createSpiral(canvas, { blinkEnabled, motion }) {
+  if (typeof canvas.transferControlToOffscreen !== "function") return null;
+  if (typeof Worker === "undefined") return null;
+
+  const measureCanvas = document.createElement("canvas");
+  const measureCtx = measureCanvas.getContext("2d");
+  if (!measureCtx) return null;
 
   const state = {
     dpr: 1,
     width: 0,
     height: 0,
-    time: 0,
-    lastNow: 0,
     zoom: 1,
     twist: 0,
     cx: 0,
@@ -188,293 +201,229 @@ function createSpiral(canvas) {
     inView: true,
     pageVisible: true,
     fontReady: false,
-    starImg: null,
-    raf: 0,
-    ringCaches: [],
-    blinkPool: [],
-    blinkGroups: [],
-    blinkClock: 0,
-    blinkEnabled: true,
+    blinkEnabled,
+    motion,
   };
 
-  const speeds = Array.from({ length: RING_COUNT }, (_, i) => {
-    const t = i / Math.max(RING_COUNT - 1, 1);
-    const mag = 0.01 + (1 - t) * 0.028;
-    return (i % 2 === 0 ? 1 : -1) * mag;
-  });
-
-  loadStarImage().then((img) => {
-    state.starImg = img;
-    rebuildCaches();
-    paint();
-    syncLoop();
-  });
-
-  function shouldAnimate() {
+  let worker = null;
+  let offscreen = null;
+  let atlas = null;
+  let ready = false;
+  let camRaf = 0;
+  function shouldRun() {
     return state.visible && state.inView && state.pageVisible;
   }
 
-  function syncLoop() {
-    if (shouldAnimate()) {
-      if (!state.raf) state.raf = requestAnimationFrame(loop);
-      return;
-    }
-    if (state.raf) {
-      cancelAnimationFrame(state.raf);
-      state.raf = 0;
-    }
-  }
-
   function measureChar(ch, fontSize) {
-    const w = ctx.measureText(ch).width;
+    measureCtx.font = `500 ${fontSize}px ${ORBIT_FONT_FAMILY}`;
+    const w = measureCtx.measureText(ch).width;
     if (ch === " ") return Math.max(w, fontSize * 0.55);
     return w;
   }
 
-  function rebuildCaches() {
+  function buildGeometry() {
     const { width, height } = state;
-    if (width < 1 || height < 1) {
-      state.ringCaches = [];
-      state.blinkGroups = [];
-      return;
-    }
+    if (width < 1 || height < 1 || !atlas) return null;
 
-    state.blinkGroups = [];
-
-    ctx.font = `400 10px ${ORBIT_FONT_FAMILY}`;
+    const ringCount = ringCountForWidth(width);
     const span = Math.hypot(width, height) * 0.54;
     const innerR = span * 0.055;
     const outerR = span;
-    const ringGap = (outerR - innerR) / Math.max(RING_COUNT - 1, 1);
+    const ringGap = (outerR - innerR) / Math.max(ringCount - 1, 1);
     const fontScale = width >= DESKTOP_MIN_WIDTH ? DESKTOP_FONT_SCALE : 1;
-    const caches = [];
+    const quads = [];
+    const phrases = [];
 
-    for (let i = 0; i < RING_COUNT; i++) {
-      const t = i / Math.max(RING_COUNT - 1, 1);
+    for (let i = 0; i < ringCount; i++) {
+      const t = i / Math.max(ringCount - 1, 1);
       const radius = innerR + (outerR - innerR) * t;
       const fontSize =
-        Math.round(
-          Math.max(5.5, ringGap * 0.66) * fontScale * (0.8 + 0.4 * t) * 10
-        ) / 10;
-      if (radius < fontSize * 3.4) {
-        caches.push(null);
-        continue;
-      }
+        Math.round(Math.max(5.5, ringGap * 0.66) * fontScale * (0.8 + 0.4 * t) * 10) / 10;
+      if (radius < fontSize * 3.4) continue;
 
-      ctx.font = `400 ${fontSize}px ${ORBIT_FONT_FAMILY}`;
-      const phrasePad = fontSize * 0.35;
+      const speed = (i % 2 === 0 ? 1 : -1) * (0.01 + (1 - t) * 0.028);
+      const fade = 0.82 + 0.16 * t;
+      const glyphSize = fontSize / ATLAS_FONT_RATIO;
       const items = layoutRingItems(i, radius, fontSize, measureChar);
-      const steps = [];
+      const phrasePad = fontSize * 0.35;
       let angle = hash01(i, 8) * Math.PI * 2;
-      let charN = 0;
 
       for (const item of items) {
         const arc = item.w / radius;
-
         if (item.type === "gap") {
           angle += arc;
           continue;
         }
 
         if (item.type === "phrase") {
-          const phraseSteps = [];
+          const start = quads.length;
           angle += phrasePad / radius;
           for (const ch of item.text) {
             const charArc = measureChar(ch, fontSize) / radius;
             angle += charArc * 0.5;
             if (ch !== " ") {
-              const step = {
-                kind: "char",
-                ch,
-                angle,
-                blinkAlpha: 1,
-                blinkTarget: 1,
-              };
-              steps.push(step);
-              phraseSteps.push(step);
-              charN++;
+              const glyph = atlas.map.get(ch);
+              if (glyph != null) {
+                quads.push({ radius, angle, speed, size: glyphSize, glyph, fade });
+              }
             }
             angle += charArc * 0.5;
           }
-          if (phraseSteps.length) state.blinkGroups.push(phraseSteps);
+          if (quads.length > start) phrases.push(start, quads.length - start);
           angle += phrasePad / radius;
           continue;
         }
 
         if (item.type === "star") {
           angle += arc * 0.5;
-          steps.push({
-            kind: "star",
+          quads.push({
+            radius,
             angle,
-            size: fontSize * 0.82,
+            speed,
+            size: glyphSize,
+            glyph: atlas.starIndex,
+            fade,
           });
           angle += arc * 0.5;
         }
       }
-
-      caches.push({
-        ringIndex: i,
-        radius,
-        fontSize,
-        font: `400 ${fontSize}px ${ORBIT_FONT_FAMILY}`,
-        fade: 0.82 + 0.16 * t,
-        speed: speeds[i],
-        steps,
-      });
     }
 
-    state.ringCaches = caches;
-    state.blinkPool = caches.flatMap(
-      (ring) => ring?.steps?.filter((step) => step.kind === "char") ?? []
-    );
+    const staticData = new Float32Array(quads.length * 6);
+    const blink = new Float32Array(quads.length);
+    for (let i = 0; i < quads.length; i++) {
+      const q = quads[i];
+      const o = i * 6;
+      staticData[o] = q.radius;
+      staticData[o + 1] = q.angle;
+      staticData[o + 2] = q.speed;
+      staticData[o + 3] = q.size;
+      staticData[o + 4] = q.glyph;
+      staticData[o + 5] = q.fade;
+      blink[i] = 1;
+    }
+
+    return { staticData, blink, phrases: new Uint32Array(phrases) };
+  }
+
+  function postFlags() {
+    const run = shouldRun();
+    worker?.postMessage({
+      type: "flags",
+      visible: run,
+      blinkEnabled: state.blinkEnabled,
+      motion: state.motion,
+    });
+  }
+
+  function syncCamera() {
+    if (!worker || !ready) return;
+    if (camRaf) return;
+    camRaf = requestAnimationFrame(() => {
+      camRaf = 0;
+      worker.postMessage({
+        type: "camera",
+        cx: state.cx,
+        cy: state.cy,
+        zoom: state.zoom,
+        twist: state.twist,
+      });
+    });
+  }
+
+  function publishGeometry() {
+    if (!worker || !atlas) return;
+    const geometry = buildGeometry();
+    if (!geometry) return;
+    const packet = {
+      type: ready ? "geometry" : "init",
+      width: state.width,
+      height: state.height,
+      dpr: state.dpr,
+      cols: atlas.cols,
+      rows: atlas.rows,
+      atlasWidth: atlas.width,
+      atlasHeight: atlas.height,
+      staticData: geometry.staticData,
+      blink: geometry.blink,
+      phrases: geometry.phrases,
+      blinkEnabled: state.blinkEnabled,
+      motion: state.motion,
+      visible: shouldRun(),
+      cx: state.cx,
+      cy: state.cy,
+      zoom: state.zoom,
+      twist: state.twist,
+    };
+    const transfer = [geometry.staticData.buffer, geometry.blink.buffer, geometry.phrases.buffer];
+    if (!ready) {
+      packet.canvas = offscreen;
+      packet.pixels = atlas.pixels;
+      transfer.push(offscreen, atlas.pixels.buffer);
+    }
+    worker.postMessage(packet, transfer);
+    if (!ready) ready = true;
+  }
+
+  function boot() {
+    if (worker || !state.fontReady || state.width < 1) return;
+    atlas = buildGlyphAtlas();
+    if (!atlas) return;
+    offscreen = canvas.transferControlToOffscreen();
+    worker = new Worker(new URL("./hero-orbit.worker.js", import.meta.url), { type: "module" });
+    worker.onmessage = (event) => {
+      if (event.data?.type === "failed") console.error("Hero orbit", event.data.message);
+    };
+    publishGeometry();
   }
 
   function resize(cssW, cssH) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, ORBIT_MAX_DPR);
     const width = Math.max(1, Math.round(cssW));
     const height = Math.max(1, Math.round(cssH));
-    if (width === state.width && height === state.height && dpr === state.dpr) {
-      return;
-    }
+    const same =
+      width === state.width && height === state.height && dpr === state.dpr && worker;
     state.dpr = dpr;
     state.width = width;
     state.height = height;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
-    rebuildCaches();
-  }
-
-  function isOnCanvas(wx, wy) {
-    const { zoom, twist, cx, cy, width, height } = state;
-    const c = Math.cos(twist);
-    const s = Math.sin(twist);
-    const x = cx + zoom * (c * wx - s * wy);
-    const y = cy + zoom * (s * wx + c * wy);
-    const pad = 72;
-    return x > -pad && x < width + pad && y > -pad && y < height + pad;
-  }
-
-  function drawCachedRing(ring, spin, color) {
-    const { radius, fade, steps, font } = ring;
-    ctx.font = font;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = color;
-
-    const blinkOn = state.blinkEnabled;
-    const starImg = state.starImg;
-
-    for (const step of steps) {
-      const angle = step.angle + spin;
-      const wx = Math.sin(angle) * radius;
-      const wy = -Math.cos(angle) * radius;
-      if (!isOnCanvas(wx, wy)) continue;
-
-      if (step.kind === "char") {
-        const blinkA = blinkOn ? step.blinkAlpha : 1;
-        if (blinkA < 0.02) continue;
-        ctx.globalAlpha = fade * blinkA;
-        ctx.save();
-        ctx.translate(wx, wy);
-        ctx.rotate(angle);
-        ctx.fillText(step.ch, 0, 0);
-        ctx.restore();
-        continue;
-      }
-
-      if (step.kind === "star" && starImg) {
-        ctx.globalAlpha = fade;
-        ctx.save();
-        ctx.translate(wx, wy);
-        ctx.rotate(angle);
-        ctx.drawImage(starImg, -step.size / 2, -step.size / 2, step.size, step.size);
-        ctx.restore();
-      }
-    }
-  }
-
-  function paint() {
-    const { width, height, dpr, zoom, twist, cx, cy, time } = state;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#060e1b";
-    ctx.fillRect(0, 0, width, height);
-
-    const color = "rgba(246,245,244,0.94)";
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(twist);
-    ctx.scale(zoom, zoom);
-
-    for (let i = state.ringCaches.length - 1; i >= 0; i--) {
-      const ring = state.ringCaches[i];
-      if (!ring) continue;
-      const spin = time * ring.speed;
-      drawCachedRing(ring, spin, color);
-    }
-
-    ctx.restore();
-    ctx.globalAlpha = 1;
-  }
-
-  function loop(now) {
-    state.raf = 0;
-    if (!shouldAnimate()) {
-      state.lastNow = 0;
+    if (!worker) {
+      boot();
       return;
     }
-    if (!state.lastNow) state.lastNow = now;
-    const dt = Math.min(0.05, (now - state.lastNow) * 0.001);
-    state.lastNow = now;
-    state.time += dt;
-    tickOrbitBlink(state, state.time);
-    lerpBlink(state, dt);
-    paint();
-    state.raf = requestAnimationFrame(loop);
+    if (same) return;
+    worker.postMessage({ type: "resize", width, height, dpr });
+    publishGeometry();
   }
 
-  function start() {
-    syncLoop();
-  }
-
-  function stop() {
-    if (state.raf) {
-      cancelAnimationFrame(state.raf);
-      state.raf = 0;
-    }
-  }
-
-  const refreshFont = () => {
-    state.fontReady = true;
-    rebuildCaches();
-    paint();
-    syncLoop();
-  };
-  document.fonts.ready.then(refreshFont);
-  document.fonts.load(`400 16px ${ORBIT_FONT_FAMILY}`).then(refreshFont);
+  document.fonts
+    .load(`500 16px ${ORBIT_FONT_FAMILY}`)
+    .then(() => {
+      state.fontReady = true;
+      boot();
+    })
+    .catch(() => {
+      state.fontReady = true;
+      boot();
+    });
 
   return {
     state,
     resize,
-    rebuildCaches,
-    paint,
-    start,
-    stop,
-    syncLoop,
+    syncCamera,
+    paint: syncCamera,
     setVisible(v) {
       state.visible = v;
-      if (!v) paint();
-      syncLoop();
+      postFlags();
     },
     setInView(v) {
       state.inView = v;
-      syncLoop();
+      postFlags();
     },
     setPageVisible(v) {
       state.pageVisible = v;
-      syncLoop();
+      postFlags();
     },
   };
 }
@@ -493,13 +442,18 @@ export function initHeroOrbit() {
     return { connectSlider() {} };
   }
 
-  const spiral = createSpiral(canvas);
-  if (!spiral) return { connectSlider() {} };
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  spiral.state.blinkEnabled = !reduceMotion;
+  const coarse =
+    window.matchMedia("(pointer: coarse)").matches || window.innerWidth < DESKTOP_MIN_WIDTH;
+  const motion = !reduceMotion;
+  const spiral = createSpiral(canvas, {
+    blinkEnabled: motion && !coarse,
+    motion,
+  });
+  if (!spiral) return { connectSlider() {} };
+
   const expandVh = reduceMotion ? 0.2 : EXPAND_VH;
   let sliderApi = null;
-
   let layout = null;
 
   scene.style.setProperty("--hero-expand-vh", String(expandVh));
@@ -549,13 +503,12 @@ export function initHeroOrbit() {
     const zoom = gsap.utils.interpolate(1, 4.6, gsap.parseEase("power2.in")(zoomP));
 
     spiral.state.cx =
-      layout.artCenterInnerX +
-      (layout.endInnerX - layout.artCenterInnerX) * takeover;
+      layout.artCenterInnerX + (layout.endInnerX - layout.artCenterInnerX) * takeover;
     spiral.state.cy =
-      layout.artCenterInnerY +
-      (layout.endInnerY - layout.artCenterInnerY) * takeover;
+      layout.artCenterInnerY + (layout.endInnerY - layout.artCenterInnerY) * takeover;
     spiral.state.zoom = reduceMotion ? 1 : zoom;
     spiral.state.twist = reduceMotion ? 0 : -1.05 * zoomP;
+    spiral.syncCamera();
   }
 
   function applyExpand(p) {
@@ -564,8 +517,8 @@ export function initHeroOrbit() {
     const cover = Math.pow(remap(p, 0.72, 0.96), 1.05);
 
     stage?.style.setProperty("--takeover", String(takeover));
-    if (copy) copy.style.opacity = String(gsap.utils.clamp(0, 1, 1 - takeover * 1.5));
     if (copy) {
+      copy.style.opacity = String(gsap.utils.clamp(0, 1, 1 - takeover * 1.5));
       copy.style.transform = `translateX(${-96 * takeover}px)`;
     }
 
@@ -578,12 +531,10 @@ export function initHeroOrbit() {
     }
 
     spiral.setVisible(cover < 0.98);
-    if (cover >= 0.98) spiral.paint();
   }
 
   sizeCanvas();
   applyExpand(0);
-  spiral.start();
 
   const viewObserver = new IntersectionObserver(
     ([entry]) => {
@@ -593,9 +544,14 @@ export function initHeroOrbit() {
   );
   viewObserver.observe(canvas);
 
+  let resizeRaf = 0;
   const ro = new ResizeObserver(() => {
-    sizeCanvas();
-    applyExpand(scrollP);
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      sizeCanvas();
+      applyExpand(scrollP);
+    });
   });
   ro.observe(inner);
   ro.observe(sticky);

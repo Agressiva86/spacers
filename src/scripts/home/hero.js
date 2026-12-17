@@ -111,10 +111,18 @@ export function initHero() {
   }
 
   let orbit = { connectSlider() {} };
-  try {
-    orbit = initHeroOrbit() || orbit;
-  } catch (err) {
-    console.error("Hero orbit failed", err);
+  let orbitStarted = false;
+  let pendingSlider = null;
+
+  function startOrbit() {
+    if (orbitStarted) return;
+    orbitStarted = true;
+    try {
+      orbit = initHeroOrbit() || orbit;
+      if (pendingSlider) orbit.connectSlider(pendingSlider);
+    } catch (err) {
+      console.error("Hero orbit failed", err);
+    }
   }
 
   if (heroIntro && heroTitleTl) {
@@ -133,6 +141,10 @@ export function initHero() {
   return {
     playHeroScaleIn,
     playHeroScaleOut,
-    connectSlider: orbit.connectSlider,
+    startOrbit,
+    connectSlider(api) {
+      pendingSlider = api;
+      orbit.connectSlider?.(api);
+    },
   };
 }
