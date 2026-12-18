@@ -14,7 +14,9 @@ export function initPreloader({
 }) {
   function dismissPreloader() {
     const preload = document.querySelector("[data-preload]");
+    const mark = document.querySelector(".site-header--blend .site-logo-mark");
     document.documentElement.classList.remove("is-preloading", "is-preload-exit");
+    if (mark) gsap.set(mark, { clearProps: "opacity" });
     if (window.__spacersScrollLock) window.__spacersScrollLock.unlock();
     if (preload) preload.remove();
     startHeroOrbit?.();
@@ -53,10 +55,11 @@ export function initPreloader({
   });
   gsap.set(stairs, { height: "100%" });
 
-  gsap
-    .timeline({
-      onComplete: dismissPreloader,
-    })
+  const tl = gsap.timeline({
+    onComplete: dismissPreloader,
+  });
+
+  tl
     .to(logoParts, {
       autoAlpha: 1,
       scale: 1,
@@ -83,7 +86,7 @@ export function initPreloader({
         x: () => fly.x,
         y: () => fly.y,
         scale: () => fly.scale,
-        duration: 0.95,
+        duration: 0.72,
         ease: "power3.inOut",
       },
       "exit"
@@ -101,4 +104,35 @@ export function initPreloader({
     .add(() => {
       playHeroScaleIn({ overlap: true });
     }, "exit+=0.12");
+
+  const handoffAt = "exit+=0.46";
+  if (headerMark) {
+    tl.to(
+      logo,
+      {
+        autoAlpha: 0,
+        duration: 0.14,
+        ease: "power2.in",
+      },
+      handoffAt
+    ).to(
+      headerMark,
+      {
+        opacity: 1,
+        duration: 0.14,
+        ease: "power2.out",
+      },
+      handoffAt
+    );
+  } else {
+    tl.to(
+      logo,
+      {
+        autoAlpha: 0,
+        duration: 0.14,
+        ease: "power2.in",
+      },
+      "exit+=0.58"
+    );
+  }
 }

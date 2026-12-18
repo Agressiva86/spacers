@@ -534,6 +534,8 @@ export function initHeroOrbit() {
     spiral.syncCamera();
   }
 
+  const mobileQuery = window.matchMedia("(max-width: 899px)");
+
   function applyExpand(p) {
     const takeover = Math.pow(remap(p, 0.02, 0.24), 1.05);
     const zoomP = Math.pow(remap(p, 0.06, 0.78), 1.2);
@@ -541,19 +543,38 @@ export function initHeroOrbit() {
 
     stage?.style.setProperty("--takeover", String(takeover));
     if (copy) {
-      copy.style.opacity = String(gsap.utils.clamp(0, 1, 1 - takeover * 1.5));
-      copy.style.transform = `translateX(${-96 * takeover}px)`;
+      if (mobileQuery.matches) {
+        copy.style.opacity = "";
+        copy.style.transform = "";
+      } else {
+        copy.style.opacity = String(gsap.utils.clamp(0, 1, 1 - takeover * 1.5));
+        copy.style.transform = `translateX(${-96 * takeover}px)`;
+      }
     }
 
     setCoverOrigin(takeover);
     applyCamera(takeover, zoomP);
 
     if (reveal) {
-      reveal.style.setProperty("--cover", `${cover * 160}%`);
+      const coverRadius = cover * 172;
+      reveal.style.setProperty("--cover", `${coverRadius}%`);
       reveal.classList.toggle("is-active", cover > 0.02);
+      const covered = cover >= 0.985;
+      reveal.classList.toggle("is-full", covered);
+      if (covered) {
+        reveal.style.clipPath = "inset(-2px)";
+      } else {
+        reveal.style.removeProperty("clip-path");
+      }
     }
 
-    spiral.setVisible(cover < 0.98);
+    if (art) {
+      const hideRings = cover >= 0.08;
+      art.style.opacity = hideRings ? "0" : "1";
+      art.style.visibility = hideRings ? "hidden" : "visible";
+    }
+
+    spiral.setVisible(cover < 0.88);
   }
 
   sizeCanvas();
@@ -592,29 +613,42 @@ export function initHeroOrbit() {
     };
   }
 
-  ScrollTrigger.create({
-    trigger: scene,
-    start: "top top",
-    end: "bottom bottom",
-    scrub: 0.45,
-    invalidateOnRefresh: true,
-    onRefresh: () => {
-      sizeCanvas();
-      applyExpand(scrollP);
-    },
-    onUpdate: (self) => {
-      scrollP = self.progress;
-      const expandRatio = expandVh / (expandVh + SLIDER_VH);
-      const expandP = Math.min(1, scrollP / expandRatio);
-      applyExpand(expandP);
+  function bindHeroScroll(trigger) {
+    return ScrollTrigger.create({
+      trigger,
+      start: "top top",
+      endTrigger: scene,
+      end: "bottom bottom",
+      scrub: 0.45,
+      invalidateOnRefresh: true,
+      onRefresh: () => {
+        sizeCanvas();
+        applyExpand(scrollP);
+      },
+      onUpdate: (self) => {
+        scrollP = self.progress;
+        const expandRatio = expandVh / (expandVh + SLIDER_VH);
+        const expandP = Math.min(1, scrollP / expandRatio);
+        applyExpand(expandP);
 
-      const sliderStart = expandRatio * 0.78;
-      const sliderP =
-        scrollP <= sliderStart ? 0 : (scrollP - sliderStart) / (1 - sliderStart);
-      sliderApi?.applySliderProgress?.(gsap.utils.clamp(0, 1, sliderP));
-    },
-    onLeave: () => sliderApi?.onLeave?.(),
-    onEnterBack: () => sliderApi?.onEnterBack?.(),
+        const sliderStart = expandRatio * 0.78;
+        const sliderP =
+          scrollP <= sliderStart ? 0 : (scrollP - sliderStart) / (1 - sliderStart);
+        sliderApi?.applySliderProgress?.(gsap.utils.clamp(0, 1, sliderP));
+      },
+      onLeave: () => sliderApi?.onLeave?.(),
+      onEnterBack: () => sliderApi?.onEnterBack?.(),
+    });
+  }
+
+  const heroScroll = gsap.matchMedia();
+  heroScroll.add("(max-width: 899px)", () => {
+    const trigger = bindHeroScroll(sticky);
+    return () => trigger.kill();
+  });
+  heroScroll.add("(min-width: 900px)", () => {
+    const trigger = bindHeroScroll(scene);
+    return () => trigger.kill();
   });
 
   document.addEventListener("visibilitychange", () => {
